@@ -1,5 +1,11 @@
 # opencode-blindfold
 
+## 0.5.2
+
+### Patch Changes
+
+- 4c6b1e9: Add the system instruction and redaction to compaction and generate requests too, so session warming keeps the turn's prompt cache instead of rewriting it.
+
 ## 0.5.1
 
 ### Patch Changes
