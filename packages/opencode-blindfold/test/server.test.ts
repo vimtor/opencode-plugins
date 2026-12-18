@@ -94,6 +94,23 @@ test("adds the same system instruction before and after secrets are stored", asy
   expect(await system(direct.hooks)).toContain("the `blindfold_get` tool")
 })
 
+test("compaction and generate requests get the same system instruction and redaction as the turn", async () => {
+  const { hooks, store } = await harness()
+  await store()
+  const shaped = async (hook: string) => {
+    const request = {
+      system: [{ type: "text", text: `base ${SECRET}` }],
+      messages: [{ role: "user", content: [{ type: "text", text: SECRET }] }],
+    }
+    await hooks.get(hook)!(request)
+    return request
+  }
+  const turn = await shaped("session.context")
+  expect(JSON.stringify(turn)).not.toContain(SECRET)
+  expect(await shaped("session.compaction")).toEqual(turn)
+  expect(await shaped("session.generate")).toEqual(turn)
+})
+
 test("get asks the user for a missing secret from Code Mode", async () => {
   const { tools, emitted, handlers } = await harness()
   const value = tools.get("get")!.execute({ name: "API_TOKEN", reason: "Call the API" }, context)

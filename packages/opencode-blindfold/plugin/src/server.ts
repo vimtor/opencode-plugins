@@ -1,6 +1,7 @@
 import { execFile, type ExecFileException } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { Plugin } from "@opencode/plugin"
+import type { SessionHooks } from "@opencode/plugin/promise/session"
 import { Error as ToolError, type Result } from "@opencode/plugin/promise/tool"
 import { Redactor } from "./redact.js"
 import { Blindfold } from "./rpc.js"
@@ -287,15 +288,20 @@ export default Plugin.define({
     })
 
     const system = instructions(settings)
-    await ctx.session.hook("context", (event) => {
+    const context = (event: SessionHooks["context"]) => {
       if (redactor.size > 0) {
         event.messages = redactor.value(event.messages)
         event.system = redactor.value(event.system)
       }
       event.system.push({ type: "text", text: system })
-    })
+    }
+    // Compaction and generate requests, such as session warming, reuse the turn's prefix, so they need the same
+    // system text to hit its prompt cache.
+    await ctx.session.hook("context", context)
+    await ctx.session.hook("compaction", context)
+    await ctx.session.hook("generate", context)
 
-    // Last line of defense for requests that bypass the context hook, such as compaction and titles.
+    // Last line of defense for requests that bypass the session hooks, such as titles.
     await ctx.session.hook("http.request", async (event) => {
       if (redactor.size === 0 || !event.request.body) return
       const body = await event.request.clone().text()
